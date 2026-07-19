@@ -91,10 +91,45 @@
   const errorState   = document.getElementById("errorState");
   const grid         = document.getElementById("schoolGrid");
 
+  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+
+  function badgeRowFor(data){
+    const wrap = document.createElement("div");
+    wrap.className = "badge-row";
+    const now = Date.now();
+
+    const isNew = data.createdAt && (now - data.createdAt) < THREE_DAYS_MS;
+    const isUpdated = !isNew && data.updatedAt && (now - data.updatedAt) < THREE_DAYS_MS;
+
+    if (isNew){
+      const b = document.createElement("span");
+      b.className = "badge badge-new";
+      b.textContent = "New";
+      wrap.appendChild(b);
+    } else if (isUpdated){
+      const b = document.createElement("span");
+      b.className = "badge badge-updated";
+      b.textContent = "Updated";
+      wrap.appendChild(b);
+    }
+
+    const stage = data.stage || "production";
+    if (stage !== "production"){
+      const stageLabels = { alpha: "Alpha", beta: "Beta" };
+      const sb = document.createElement("span");
+      sb.className = "badge badge-" + stage;
+      sb.textContent = stageLabels[stage] || stage;
+      wrap.appendChild(sb);
+    }
+
+    return wrap;
+  }
+
   function cardFor(school){
     const a = document.createElement("a");
     a.className = "school-card";
     a.href = `installer.html?school=${encodeURIComponent(school.slug)}`;
+    a.appendChild(badgeRowFor(school));
 
     const img = document.createElement("img");
     img.src = school.logo || "athstudios_logo.png";

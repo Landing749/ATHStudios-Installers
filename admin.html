@@ -78,6 +78,14 @@
           <input id="fVersion" class="mono" type="text" placeholder="4.5.4">
         </div>
         <div class="field">
+          <label for="fStage">Release stage</label>
+          <select id="fStage" class="mono">
+            <option value="production">Production</option>
+            <option value="beta">Beta</option>
+            <option value="alpha">Alpha</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="fLogo">Logo file name <span class="hint">— just the filename, no path</span></label>
           <input id="fLogo" class="mono" type="text" placeholder="dr-alfredo-logo.png">
         </div>
@@ -158,6 +166,7 @@
   const fName    = document.getElementById("fName");
   const fSlug    = document.getElementById("fSlug");
   const fVersion = document.getElementById("fVersion");
+  const fStage   = document.getElementById("fStage");
   const fLogo    = document.getElementById("fLogo");
   const fUrl     = document.getElementById("fUrl");
   const saveBtn        = document.getElementById("saveBtn");
@@ -176,6 +185,38 @@
       .replace(/^-+|-+$/g, "");
   }
 
+  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+
+  function badgeRowFor(data){
+    const wrap = document.createElement("div");
+    wrap.className = "badge-row";
+    const now = Date.now();
+
+    const isNew = data.createdAt && (now - data.createdAt) < THREE_DAYS_MS;
+    const isUpdated = !isNew && data.updatedAt && (now - data.updatedAt) < THREE_DAYS_MS;
+
+    if (isNew){
+      const b = document.createElement("span");
+      b.className = "badge badge-new";
+      b.textContent = "New";
+      wrap.appendChild(b);
+    } else if (isUpdated){
+      const b = document.createElement("span");
+      b.className = "badge badge-updated";
+      b.textContent = "Updated";
+      wrap.appendChild(b);
+    }
+
+    const stage = data.stage || "production";
+    const stageLabels = { alpha: "Alpha", beta: "Beta", production: "Production" };
+    const sb = document.createElement("span");
+    sb.className = "badge badge-" + stage;
+    sb.textContent = stageLabels[stage] || "Production";
+    wrap.appendChild(sb);
+
+    return wrap;
+  }
+
   fName.addEventListener("input", () => {
     if (!slugTouchedByUser) fSlug.value = slugify(fName.value);
   });
@@ -189,6 +230,7 @@
 
   function resetForm(){
     fName.value = ""; fSlug.value = ""; fVersion.value = "4.5.4";
+    fStage.value = "production";
     fLogo.value = ""; fUrl.value = "";
     slugTouchedByUser = false;
     editingId = null;
@@ -202,6 +244,7 @@
     fName.value = data.name || "";
     fSlug.value = data.slug || "";
     fVersion.value = data.version || "4.5.4";
+    fStage.value = data.stage || "production";
     fLogo.value = data.logo || "";
     fUrl.value = data.installerUrl || "";
     slugTouchedByUser = true;
@@ -218,6 +261,7 @@
       name: fName.value.trim(),
       slug: slugify(fSlug.value || fName.value),
       version: fVersion.value.trim() || "4.5.4",
+      stage: fStage.value || "production",
       logo: fLogo.value.trim(),
       installerUrl: fUrl.value.trim(),
     };
@@ -228,7 +272,8 @@
     saveBtn.disabled = true;
     try{
       if (editingId){
-        await update(ref(db, "schools/" + editingId), payload);
+        // updatedAt drives the "Updated" badge — createdAt is left untouched by update()
+        await update(ref(db, "schools/" + editingId), { ...payload, updatedAt: serverTimestamp() });
         showFormMsg("Saved changes to " + payload.name + ".", true);
       } else {
         const newRef = push(ref(db, "schools"));
@@ -256,13 +301,14 @@
     tdLogo.appendChild(img);
 
     const tdName = document.createElement("td");
+    const badges = badgeRowFor(data);
     const nameDiv = document.createElement("div");
     nameDiv.className = "row-name";
     nameDiv.textContent = data.name || "(untitled)";
     const slugDiv = document.createElement("div");
     slugDiv.className = "row-slug";
     slugDiv.textContent = "/installer.html?school=" + (data.slug || "");
-    tdName.append(nameDiv, slugDiv);
+    tdName.append(badges, nameDiv, slugDiv);
 
     const tdVersion = document.createElement("td");
     tdVersion.className = "mono";
