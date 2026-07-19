@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="athstudios_logo.png">
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
@@ -117,11 +118,12 @@
           <th></th>
           <th>School</th>
           <th>Version</th>
+          <th>Downloads</th>
           <th style="text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody id="schoolTableBody">
-        <tr><td colspan="4" style="text-align:center; color:var(--ink-soft); padding:26px;">Loading…</td></tr>
+        <tr><td colspan="5" style="text-align:center; color:var(--ink-soft); padding:26px;">Loading…</td></tr>
       </tbody>
     </table>
   </section>
@@ -186,6 +188,20 @@
   }
 
   const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+
+  function relativeTime(ts){
+    if (!ts) return null;
+    const diffMs = Date.now() - ts;
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + "m ago";
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + "h ago";
+    const days = Math.floor(hrs / 24);
+    if (days < 30) return days + "d ago";
+    const months = Math.floor(days / 30);
+    return months + "mo ago";
+  }
 
   function badgeRowFor(data){
     const wrap = document.createElement("div");
@@ -269,6 +285,18 @@
       showFormMsg("School name, slug, and installer link are required.", false);
       return;
     }
+    const looksHttps = /^https:\/\//i.test(payload.installerUrl);
+    const looksExe = /\.exe($|\?)/i.test(payload.installerUrl);
+    if (!looksHttps || !looksExe){
+      const reasons = [];
+      if (!looksHttps) reasons.push("doesn't start with https://");
+      if (!looksExe) reasons.push("doesn't end in .exe");
+      const proceed = confirm(
+        `This installer link ${reasons.join(" and ")}. That's unusual for an ATSYS download — ` +
+        `save it anyway?`
+      );
+      if (!proceed) return;
+    }
     saveBtn.disabled = true;
     try{
       if (editingId){
@@ -314,6 +342,14 @@
     tdVersion.className = "mono";
     tdVersion.textContent = "v" + (data.version || "4.5.4");
 
+    const tdDownloads = document.createElement("td");
+    tdDownloads.className = "mono";
+    const count = data.downloadCount || 0;
+    const lastSeen = relativeTime(data.lastDownloadedAt);
+    tdDownloads.innerHTML = count
+      ? `${count} ${count === 1 ? "download" : "downloads"}<div class="row-slug">${lastSeen ? "last " + lastSeen : ""}</div>`
+      : `<span style="color:var(--ink-soft);">No downloads yet</span>`;
+
     const tdActions = document.createElement("td");
     tdActions.className = "row-actions";
 
@@ -346,7 +382,7 @@
     });
 
     tdActions.append(copyBtn, editBtn, delBtn);
-    tr.append(tdLogo, tdName, tdVersion, tdActions);
+    tr.append(tdLogo, tdName, tdVersion, tdDownloads, tdActions);
     return tr;
   }
 
@@ -360,14 +396,14 @@
       schoolCount.textContent = entries.length + (entries.length === 1 ? " school" : " schools");
       if (entries.length === 0){
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td colspan="4" style="text-align:center; color:var(--ink-soft); padding:26px;">No schools yet — add the first one above.</td>`;
+        tr.innerHTML = `<td colspan="5" style="text-align:center; color:var(--ink-soft); padding:26px;">No schools yet — add the first one above.</td>`;
         tableBody.appendChild(tr);
         return;
       }
       entries.forEach(([id, data]) => tableBody.appendChild(rowFor(id, data)));
     }, (err) => {
       console.error(err);
-      tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#a5321f; padding:26px;">Couldn't load schools — check Realtime Database rules / config.</td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#a5321f; padding:26px;">Couldn't load schools — check Realtime Database rules / config.</td></tr>`;
     });
   }
 

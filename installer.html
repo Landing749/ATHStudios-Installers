@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="athstudios_logo.png">
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
@@ -405,7 +406,7 @@
      ═══════════════════════════════════════════════════════════ -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
-  import { getDatabase, ref, query, orderByChild, equalTo, get }
+  import { getDatabase, ref, query, orderByChild, equalTo, get, update, increment, serverTimestamp }
     from "https://www.gstatic.com/firebasejs/10.13.1/firebase-database.js";
 
   // ── Paste your Firebase project config here (Firebase Console → Project settings → General → Your apps) ──
@@ -424,6 +425,7 @@
   const db  = getDatabase(app);
 
   const slug = new URLSearchParams(location.search).get("school");
+  let schoolKey = null;
 
   function showNotFound(){
     document.getElementById("notFoundState").style.display = "";
@@ -457,13 +459,23 @@
       const q = query(ref(db, "schools"), orderByChild("slug"), equalTo(slug));
       const snap = await get(q);
       if (!snap.exists()){ showNotFound(); return; }
-      const [firstMatch] = Object.values(snap.val());
+      const [id, firstMatch] = Object.entries(snap.val())[0];
+      schoolKey = id;
       applySchool(firstMatch);
     }catch(err){
       console.error("Failed to load school data:", err);
       showNotFound();
     }
   })();
+
+  // Called from the download-modal script (below) when a real download is triggered.
+  window.trackDownload = function(){
+    if (!schoolKey) return;
+    update(ref(db, "schools/" + schoolKey), {
+      downloadCount: increment(1),
+      lastDownloadedAt: serverTimestamp()
+    }).catch(err => console.error("Failed to log download:", err));
+  };
 </script>
 
 <!-- ── Download help modal behavior ─────────────────────── -->
@@ -496,6 +508,7 @@
   goBtn.addEventListener('click', function(){
     status.classList.add('show');
     goBtn.textContent = 'Downloading…';
+    if (window.trackDownload) window.trackDownload();
     setTimeout(function(){
       goBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg> Download again';
     }, 600);
