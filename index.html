@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATSYS — School Directory | ATH Studios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="dotfield"></div>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img src="athstudios_logo.png" alt="ATH Studios logo">
+      <span class="brand-name">ATH Studios</span>
+    </div>
+    <nav class="topnav">
+      <a href="https://athstudios.dpdns.org">athstudios.dpdns.org</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <span class="eyebrow">Software directory</span>
+  <h1>Find your school's <em>ATSYS</em> installer</h1>
+  <p class="hero-desc" style="max-width:56ch;">Every school running ATSYS has its own download page with the correct logo, license setup, and support info. Pick your school below.</p>
+</header>
+
+<section id="directory" style="padding-top:8px;">
+  <div id="loadingState" class="school-grid">
+    <div class="skeleton" style="height:168px;"></div>
+    <div class="skeleton" style="height:168px;"></div>
+    <div class="skeleton" style="height:168px;"></div>
+  </div>
+
+  <div id="emptyState" class="state-msg" style="display:none;">
+    <strong>No schools added yet</strong>
+    Once a school is added in the admin panel, it will show up here automatically.
+  </div>
+
+  <div id="errorState" class="state-msg" style="display:none;">
+    <strong>Couldn't load the directory</strong>
+    Check your internet connection, or the Firebase configuration in this page's source.
+  </div>
+
+  <div id="schoolGrid" class="school-grid" style="display:none;"></div>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <img src="athstudios_logo.png" alt="ATH Studios logo">
+      <div>
+        <strong>ATH Studios</strong>
+        QR Attendance System — installers for every partner school
+      </div>
+    </div>
+    <div class="footer-links">
+      <a href="admin.html">Admin</a>
+      <a href="https://athstudios.dpdns.org">athstudios.dpdns.org</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+  import { getDatabase, ref, get }
+    from "https://www.gstatic.com/firebasejs/10.13.1/firebase-database.js";
+
+  // ── Paste your Firebase project config here (same one used in installer.html and admin.html) ──
+  const firebaseConfig = {
+    apiKey: "AIzaSyBf9r4B3JRpHneJt1OaxkD9E5arzLA2OfM",
+    authDomain: "dr-alfredo-pio-de-roda.firebaseapp.com",
+    databaseURL: "https://dr-alfredo-pio-de-roda-default-rtdb.firebaseio.com",
+    projectId: "dr-alfredo-pio-de-roda",
+    storageBucket: "dr-alfredo-pio-de-roda.firebasestorage.app",
+    messagingSenderId: "228553752118",
+    appId: "1:228553752118:web:9c7d81a3a7758e813ce297",
+    measurementId: "G-CYTESJ5E7H"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+
+  const loadingState = document.getElementById("loadingState");
+  const emptyState   = document.getElementById("emptyState");
+  const errorState   = document.getElementById("errorState");
+  const grid         = document.getElementById("schoolGrid");
+
+  function cardFor(school){
+    const a = document.createElement("a");
+    a.className = "school-card";
+    a.href = `installer.html?school=${encodeURIComponent(school.slug)}`;
+
+    const img = document.createElement("img");
+    img.src = school.logo || "athstudios_logo.png";
+    img.alt = school.name + " logo";
+    img.onerror = () => { img.src = "athstudios_logo.png"; };
+
+    const name = document.createElement("div");
+    name.className = "sc-name";
+    name.textContent = school.name;
+
+    const meta = document.createElement("div");
+    meta.className = "sc-meta";
+    meta.textContent = "ATSYS v" + (school.version || "4.5.4");
+
+    const cta = document.createElement("div");
+    cta.className = "sc-cta";
+    cta.innerHTML = 'Get the installer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+    a.append(img, name, meta, cta);
+    return a;
+  }
+
+  (async () => {
+    try{
+      const snap = await get(ref(db, "schools"));
+      loadingState.style.display = "none";
+
+      if (!snap.exists()){
+        emptyState.style.display = "";
+        return;
+      }
+
+      const schools = Object.values(snap.val())
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      schools.forEach(school => grid.appendChild(cardFor(school)));
+      grid.style.display = "";
+    }catch(err){
+      console.error("Failed to load school directory:", err);
+      loadingState.style.display = "none";
+      errorState.style.display = "";
+    }
+  })();
+</script>
+
+</body>
+</html>
