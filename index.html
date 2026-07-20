@@ -164,7 +164,13 @@
       }
 
       const schools = Object.values(snap.val())
+        .filter(school => !!school.slug)
         .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      if (!schools.length){
+        emptyState.style.display = "";
+        return;
+      }
 
       schools.forEach(school => grid.appendChild(cardFor(school)));
       grid.style.display = "";
